@@ -1,0 +1,87 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id            String           @id @default(uuid())
+  email         String           @unique
+  name          String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  tier          SubscriptionTier @default(FREE)
+  stripeCustId  String?          @unique
+  
+  projects      Project[]
+  apiKeys       ApiKey[]
+}
+
+model Project {
+  id              String      @id @default(uuid())
+  userId          String
+  name            String
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  status          JobStatus   @default(QUEUED)
+  resolution      String      @default("1080P")
+  fileSize        String      @default("0 MB")
+  duration        Float       @default(0.0)
+  
+  // Storage paths
+  originalUrl     String
+  cleanedUrl      String?
+  
+  // AI Settings snapshot
+  aiModel         String      @default("Logo Removal")
+  aiStrength      Int         @default(85)
+  edgeRefinement  Int         @default(60)
+  motionPreserv   Int         @default(75)
+  temporalConsist Int         @default(90)
+  
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs            QueueJob[]
+}
+
+model ApiKey {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  keyHash   String   @unique
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model QueueJob {
+  id             String    @id @default(uuid())
+  projectId      String
+  status         JobStatus @default(QUEUED)
+  progress       Int       @default(0)
+  stage          String    @default("queued")
+  gpuId          String?
+  processingTime Float?    // in seconds
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
